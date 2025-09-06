@@ -1,81 +1,58 @@
-const { Command } = require("discord.js-commando");
-const fs = require("fs");
-const { isFunction } = require("util");
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const db = require('../../database');
 
-module.exports = class snippetsCommand extends Command {
-  constructor(client) {
-    super(client, {
-      name: "snippets",
-      group: "mods",
-      memberName: "snippets",
-      guildOnly: true,
-      description: 'View, create, and delete snippets that can be used as "quickreplies" in ModMail channels. Use a snippet in the ModMail channel by typing `snippet [#]`',
-      examples: ["snippets create Thank you for your question! We will get back to you as soon as possible", "snippets delete 0", "snippets"],
-    });
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('snippets')
+        .setDescription('View, create, and delete snippets')
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('create')
+                .setDescription('Create a new snippet')
+                .addStringOption(option =>
+                    option.setName('name')
+                        .setDescription('The name of the snippet')
+                        .setRequired(true))
+                .addStringOption(option =>
+                    option.setName('content')
+                        .setDescription('The content of the snippet')
+                        .setRequired(true)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('delete')
+                .setDescription('Delete a snippet')
+                .addStringOption(option =>
+                    option.setName('name')
+                        .setDescription('The name of the snippet to delete')
+                        .setRequired(true)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('list')
+                .setDescription('List all snippets')),
+    async execute(interaction) {
+        const subcommand = interaction.options.getSubcommand();
 
-  run(message) {
-    let t = this;
-    let option = message.content.split(" ").slice(1)[0];
-    let arg = message.content.split(" ").slice(2).join(" ");
-
-    // async function configArrayPush(property, value) {
-    //   let data = require("../../config.json");
-    //   await data[property].push(value);
-    //   fs.writeFile("./config.json", JSON.stringify(data, null, 3), (err) => {
-    //     if (err) return;
-    //   });
-    // }
-    async function configArrayPush(property, value) {
-      let data = t.client.config;
-      await data[property].push(value);
-      fs.writeFile("./config.json", JSON.stringify(data, null, 3), (err) => {
-        if (err) return t.client.cn.error("Config", err);
-        t.client.cn.log("Config", `The config file has been saved! Added to property ${property} new value ${value}`);
-      });
-      t.client.config = await require("../../config.json");
-    }
-
-    // async function configArrayRemove(property, value) {
-    //   let data = require("../../config.json");
-    //   data[property] = await data[property].filter(function (val, index, arr) {
-    //     return val !== require("../../config.json").snippets[arg];
-    //   });
-    //   fs.writeFile("./config.json", JSON.stringify(data, null, 3), (err) => {
-    //     if (err) return;
-    //   });
-    // }
-
-    async function configArrayRemove(property, value) {
-      let data = t.client.config;
-      data[property] = await data[property].filter(function (val, index, arr) {
-        return val !== t.client.config.snippets[arg];
-      });
-      fs.writeFile("./config.json", JSON.stringify(data, null, 3), (err) => {
-        if (err) return t.client.cn.error("Config", err);
-        t.client.cn.log("Config", `The config file has been saved! Removed in property ${property} removed value ${value}`);
-      });
-      t.client.config = await require("../../config.json");
-    }
-    switch (option) {
-      case "create":
-        configArrayPush("snippets", arg);
-        message.channel.send(`Successfully created snippet (ID: \`${this.client.config.snippets.indexOf(arg)}\`) with content \`\`\`${arg}\`\`\``);
-        break;
-      case "delete":
-        if (!this.client.config.snippets[arg]) return this.client.error(`Could not find that snippet ID! Run \`${this.client.config.prefix}snippets\` to view all snippets loaded!`, message);
-        configArrayRemove("snippets", arg);
-        message.channel.send(`Successfully Removed snippet (ID: \`${arg}\`) with content \`\`\`${this.client.config.snippets[arg]}\`\`\``);
-        break;
-      default:
-        let chunk = "";
-
-        this.client.config.snippets.forEach((snip) => {
-          chunk += `[${this.client.config.snippets.indexOf(snip)}] :: ${snip}\n`;
-        });
-        if (this.client.config.snippets.length == 0) chunk = `No Snippets. Create some with ${this.client.config.prefix}snippets create <Text for snippet>`;
-        message.channel.send(`\`\`\`\n${chunk}\`\`\``);
-        break;
-    }
-  }
+        if (subcommand === 'create') {
+            const name = interaction.options.getString('name');
+            const content = interaction.options.getString('content');
+            db.prepare('INSERT INTO snippets (name, content) VALUES (?, ?)').run(name, content);
+            await interaction.reply(`Snippet \`${name}\` created.`);
+        } else if (subcommand === 'delete') {
+            const name = interaction.options.getString('name');
+            db.prepare('DELETE FROM snippets WHERE name = ?').run(name);
+            await interaction.reply(`Snippet \`${name}\` deleted.`);
+        } else if (subcommand === 'list') {
+            const snippets = db.prepare('SELECT * FROM snippets').all();
+            if (snippets.length === 0) {
+                return interaction.reply('No snippets found.');
+            }
+            const snippetList = snippets.map(s => `**${s.name}**: ${s.content}`).join('\n');
+            await interaction.reply({
+                embeds: [{
+                    title: 'Snippets',
+                    description: snippetList,
+                }],
+            });
+        }
+    },
 };

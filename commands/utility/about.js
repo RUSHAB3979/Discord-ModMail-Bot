@@ -1,28 +1,16 @@
-const { Command } = require("discord.js-commando");
-const fetch = require("node-fetch");
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const config = require('../../config');
 
-module.exports = class botCommand extends (
-  Command
-) {
-  constructor(client) {
-    super(client, {
-      name: "about",
-      group: "utility",
-      memberName: "about",
-      description: "What is ModMail?",
-      throttling: {
-        usages: 2,
-        duration: 5,
-      },
-    });
-  }
-
-  async run(message) {
-    message.say({
-      embed: {
-        color: 4296191,
-        description: this.client.config.messages.about,
-      },
-    });
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('about')
+        .setDescription('What is ModMail?'),
+    async execute(interaction) {
+        await interaction.reply({
+            embeds: [{
+                color: 4296191,
+                description: config.messages.about,
+            }],
+        });
+    },
 };

@@ -1,39 +1,27 @@
-const { Command } = require("discord.js-commando");
-const fs = require("fs");
-module.exports = class setRole extends Command {
-  constructor(client) {
-    super(client, {
-      name: "setrole",
-      group: "settings",
-      memberName: "setrole",
-      description: "Update role key values",
-      guildOnly: true,
-      args: [
-        {
-          key: "type",
-          prompt: "What role key would you like to modify?",
-          type: "string",
-        },
-        {
-          key: "role",
-          prompt: "What role would you like to set this key to?",
-          type: "role",
-        },
-      ],
-    });
-  }
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const db = require('../../database');
 
-  run(message, { type, role }) {
-    if (this.client.config.role.hasOwnProperty(type)) {
-      let localConf = this.client.config;
-      localConf.role[type] = role.id;
-      fs.writeFile("./config.json", JSON.stringify(localConf, null, 3), (err) => {
-        if (err) throw err;
-        message.say("Successfully updated role value!");
-      });
-      this.client.log(`Role Updated`, `${type} => @${role.name}`, 323295, message);
-    } else {
-      this.client.error("Could not find that role key", message);
-    }
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('setrole')
+        .setDescription('Update role key values')
+        .addStringOption(option =>
+            option.setName('type')
+                .setDescription('The role key to modify')
+                .setRequired(true)
+                .addChoices(
+                    { name: 'Admin Role', value: 'admin' },
+                    { name: 'Mod Role', value: 'mod' },
+                ))
+        .addRoleOption(option =>
+            option.setName('role')
+                .setDescription('The role to set')
+                .setRequired(true)),
+    async execute(interaction) {
+        const type = interaction.options.getString('type');
+        const role = interaction.options.getRole('role');
+
+        db.prepare('UPDATE config SET value = ? WHERE key = ?').run(role.id, `role_${type}`);
+        await interaction.reply(`Successfully updated ${type} role to ${role}`);
+    },
 };

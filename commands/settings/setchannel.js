@@ -1,39 +1,26 @@
-const { Command } = require("discord.js-commando");
-const fs = require("fs");
-module.exports = class setChannelCommand extends Command {
-  constructor(client) {
-    super(client, {
-      name: "setchannel",
-      group: "settings",
-      memberName: "setchannel",
-      description: "Update channel key values",
-      guildOnly: true,
-      args: [
-        {
-          key: "type",
-          prompt: "What channel key would you like to modify?",
-          type: "string",
-        },
-        {
-          key: "channel",
-          prompt: "What channel would you like to set this key to?",
-          type: "channel",
-        },
-      ],
-    });
-  }
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const db = require('../../database');
 
-  run(message, { type, channel }) {
-    if (this.client.config.channel.hasOwnProperty(type)) {
-      let localConf = this.client.config;
-      localConf.channel[type] = channel.id;
-      fs.writeFile("./config.json", JSON.stringify(localConf, null, 3), (err) => {
-        if (err) throw err;
-        message.say("Successfully updated channel value!");
-      });
-      this.client.log(`Channel Updated`, `${type} => #${channel.name}`, 323295, message);
-    } else {
-      this.client.error("Could not find that channel key", message);
-    }
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('setchannel')
+        .setDescription('Update channel key values')
+        .addStringOption(option =>
+            option.setName('type')
+                .setDescription('The channel key to modify')
+                .setRequired(true)
+                .addChoices(
+                    { name: 'Log Channel', value: 'log' },
+                ))
+        .addChannelOption(option =>
+            option.setName('channel')
+                .setDescription('The channel to set')
+                .setRequired(true)),
+    async execute(interaction) {
+        const type = interaction.options.getString('type');
+        const channel = interaction.options.getChannel('channel');
+
+        db.prepare('UPDATE config SET value = ? WHERE key = ?').run(channel.id, `channel_${type}`);
+        await interaction.reply(`Successfully updated ${type} channel to ${channel}`);
+    },
 };

@@ -1,34 +1,23 @@
-const { Command } = require("discord.js-commando");
-const fs = require("fs");
-module.exports = class setPrefixCommand extends Command {
-  constructor(client) {
-    super(client, {
-      name: "setprefix",
-      group: "settings",
-      memberName: "setprefix",
-      description: "Change the server prefix (mention will always work)",
-      guildOnly: true,
-      args: [
-        {
-          key: "newPrefix",
-          prompt: "Please choose the new prefix you want to set.",
-          type: "string",
-        },
-      ],
-    });
-  }
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const db = require('../../database');
 
-  run(message, { newPrefix }) {
-    if (this.client.config.prefix !== newPrefix) {
-      let localConf = this.client.config;
-      localConf.prefix = newPrefix;
-      fs.writeFile("./config.json", JSON.stringify(localConf, null, 3), (err) => {
-        if (err) throw err;
-        message.say(`Successfully updated prefix to \`${newPrefix}\``);
-      });
-      this.client.log(`Prefix Updated`, `New value: **${newPrefix}**`, 323295, message);
-    } else {
-      this.client.error("That already is the current prefix!", message);
-    }
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('setprefix')
+        .setDescription('Change the server prefix (mention will always work)')
+        .addStringOption(option =>
+            option.setName('newprefix')
+                .setDescription('The new prefix to set')
+                .setRequired(true)),
+    async execute(interaction) {
+        const newPrefix = interaction.options.getString('newprefix');
+        const currentPrefix = db.prepare('SELECT value FROM config WHERE key = ?').get('prefix').value;
+
+        if (currentPrefix !== newPrefix) {
+            db.prepare('UPDATE config SET value = ? WHERE key = ?').run(newPrefix, 'prefix');
+            await interaction.reply(`Successfully updated prefix to \`${newPrefix}\``);
+        } else {
+            await interaction.reply({ content: 'That already is the current prefix!', ephemeral: true });
+        }
+    },
 };

@@ -1,20 +1,16 @@
-const { Command } = require("discord.js-commando");
+const { SlashCommandBuilder } = require('@discordjs/builders');
 
-module.exports = class sayCommand extends Command {
-  constructor(client) {
-    super(client, {
-      name: "say",
-      group: "mods",
-      memberName: "say",
-      guildOnly: true,
-      description: "Repeats what the user said.",
-      examples: ["say Hello world"],
-    });
-  }
-
-  run(message) {
-    message.delete();
-    this.client.log("Say Command", `Channel: <#${message.channel.id}>\nContent: \`\`\`\n${message.content.substring(this.client.options.commandPrefix.length + 3, message.content.length)}\`\`\``, 6233209, message);
-    return message.say(message.content.substring(this.client.options.commandPrefix.length + 3, message.content.length));
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('say')
+        .setDescription('Repeats what the user said.')
+        .addStringOption(option =>
+            option.setName('message')
+                .setDescription('The message to say')
+                .setRequired(true)),
+    async execute(interaction) {
+        const message = interaction.options.getString('message');
+        await interaction.channel.send(message);
+        await interaction.reply({ content: 'Message sent!', ephemeral: true });
+    },
 };

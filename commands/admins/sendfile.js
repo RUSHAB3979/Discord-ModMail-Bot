@@ -1,29 +1,22 @@
-const { Command } = require("discord.js-commando");
+const { SlashCommandBuilder } = require('@discordjs/builders');
+const { AttachmentBuilder } = require('discord.js');
 
-module.exports = class sendFileCommand extends Command {
-  constructor(client) {
-    super(client, {
-      name: "sendfile",
-      group: "admins",
-      memberName: "sendfile",
-      guildOnly: true,
-      description: "Send a file as the bot (SVG files are NOT supported!)",
-      examples: ["sendfile i.imgur.com/abcdef", "sendfile i.imgur.com/abcdef,i.imgur.com/ghijk,i.imgur.com/lmnop"],
-      args: [
-        {
-          key: "file",
-          prompt: "Enter the URL(s) of the file to send. You can send multiple files using a , in between each file URL.",
-          type: "string",
-        },
-      ],
-    });
-  }
-
-  run(message, { file }) {
-    message.delete({ timeout: 1000 });
-    message.channel.send("", {
-      files: file.split(","),
-    });
-    this.client.log("sendfile", `Sent filestring ${file} in ${message.channel}`, 1231238, message);
-  }
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('sendfile')
+        .setDescription('Send a file as the bot')
+        .addStringOption(option =>
+            option.setName('url')
+                .setDescription('The URL of the file to send')
+                .setRequired(true)),
+    async execute(interaction) {
+        const url = interaction.options.getString('url');
+        try {
+            const attachment = new AttachmentBuilder(url);
+            await interaction.channel.send({ files: [attachment] });
+            await interaction.reply({ content: 'File sent!', ephemeral: true });
+        } catch (error) {
+            await interaction.reply({ content: 'Invalid URL or file type!', ephemeral: true });
+        }
+    },
 };
